@@ -21,9 +21,14 @@
 
   // Charge les polices puis vérifie qu'elles sont là : sinon la vidéo part en police de secours sans erreur.
   K.polices = async specs => {
-    await Promise.all(specs.map(s => document.fonts.load(s)));
+    // load() rend les polices web trouvées ; check() répond « oui » quand la feuille de Google Fonts n'est pas arrivée.
+    const trouvees = await Promise.all(specs.map(s => document.fonts.load(s)));
     await document.fonts.ready;
-    const manquantes = specs.filter(s => !document.fonts.check(s));
+    // Une police installée sur le poste n'est pas une police web : on la reconnaît à la largeur du texte.
+    const ctx = document.createElement("canvas").getContext("2d");
+    const largeur = font => { ctx.font = font; return ctx.measureText("mmmWWil10&@").width; };
+    const installee = s => ["monospace", "serif"].some(g => largeur(`${s}, ${g}`) !== largeur(s.replace(/px.*/, `px ${g}`)));
+    const manquantes = specs.filter((s, i) => !trouvees[i].length && !installee(s));
     if (manquantes.length) throw new Error("police absente : " + manquantes.join(", "));
   };
 
