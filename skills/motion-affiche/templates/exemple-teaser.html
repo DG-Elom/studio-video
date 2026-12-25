@@ -43,7 +43,7 @@
   #pC.neg #cFond { background: var(--noir); }
   #cMot { left: 0; width: 1080px; }
   .moitie { position: absolute; inset: 0; overflow: hidden; }
-  .haut { clip-path: inset(0 0 50% 0); }
+  .haut { clip-path: inset(0 0 calc(50% - 1px) 0); }  /* 1 px de recouvrement : sinon un filet sombre barre le mot refermé */
   .bas { clip-path: inset(50% 0 0 0); }
   .inh { position: absolute; color: #140b07; }
   #pC.neg .inh .car { color: transparent; -webkit-background-clip: text; background-clip: text;
@@ -235,10 +235,11 @@ function construire() {
   const off = iink.y - inh[0].getBoundingClientRect().top;  // haut des capitales dans la boîte du mot
   const motTop = H / 2 - 20 - (off + iink.h / 2);
   gsap.set("#cMot", { top: motTop, height: hMot });
-  gsap.set(inh, { left: (W - inh[0].getBoundingClientRect().width) / 2, top: 0 });
+  const motLeft = (W - inh[0].getBoundingClientRect().width) / 2;  // iink est mesurée avant ce centrage : l'ajouter
+  gsap.set(inh, { left: motLeft, top: 0 });
   const capTop = motTop + off, capBas = capTop + iink.h;
   gsap.set("#cSur", { top: capTop - 70 });
-  gsap.set("#cLigne", { left: iink.x, width: iink.w, top: capBas + 34 });
+  gsap.set("#cLigne", { left: motLeft + iink.x, width: iink.w, top: capBas + 34 });
   const hautes = K.lettres(inh[0]), basses = K.lettres(inh[1]);
   const lw = inh[0].getBoundingClientRect().width;
   [...hautes, ...basses].forEach(l => {  // un seul dégradé continu à travers les lettres (négatif)
@@ -307,6 +308,7 @@ function construire() {
   choc(7.98, .8);
   regle(7.6, { lueur: .55, braises: .5 }, .5);
   tl.fromTo("#le", { scale: 0 }, { scale: 1, duration: .35, ease: "back.out(2.2)" }, 8.02);
+  tl.fromTo("#vingt7", { opacity: 0 }, { opacity: 1, duration: .1, ease: "none" }, 8.04);  // sinon « 00 » seul sur le papier
   odo.forEach(({ pile, n }, i) => tl.fromTo(pile, { yPercent: 0 }, { yPercent: -100 * n / (n + 1), duration: .75 + i * .2 }, 8.08));
   tl.fromTo("#sept", { clipPath: "inset(0 100% 0 0)", x: -24 }, { clipPath: "inset(0 0% 0 0)", x: 0, duration: .45 }, 8.45);
   const tape = K.lettres(L2);
