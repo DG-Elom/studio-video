@@ -19,6 +19,11 @@ def sh(*a):
     subprocess.run(a, check=True)
 
 
+def concat(f):
+    # chemin entre apostrophes pour la liste de ffmpeg : une apostrophe du chemin (« L'atelier ») la refermerait
+    return "file '" + str(f).replace("'", "'\\''") + "'\n"
+
+
 def dur(f):
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)]))
 
@@ -70,13 +75,16 @@ def main():
     parts, subs, clock = [], [], 0.0
     for a, b in zip(marks, marks[1:]):
         sid = a["id"]
-        sel = [(f, t) for f, t in zip(frames, stamps) if a["t"] <= t < b["t"]] or \
-              [max(zip(frames, stamps), key=lambda x: x[1] if x[1] < a["t"] else -1)]
+        # Chrome n'envoie une image que si la page change : la séquence s'ouvre donc sur la dernière image d'avant la
+        # marque. Sans elle, l'attente sur une page fixe disparaissait et le geste passait plusieurs secondes avant la voix.
+        avant = [f for f, t in zip(frames, stamps) if t <= a["t"]][-1:] or frames[:1]
+        sel = [(f, a["t"]) for f in avant] + [(f, t) for f, t in zip(frames, stamps) if a["t"] < t < b["t"]]
         lst = OUT / f"{sid}.txt"
         with lst.open("w") as fh:
             for (f, t), nxt in zip(sel, [t for _, t in sel[1:]] + [b["t"]]):
-                fh.write(f"file '{f}'\nduration {max(nxt - t, 1 / FPS):.4f}\n")
-            fh.write(f"file '{sel[-1][0]}'\n")
+                # durée réelle, même sous 1/30 s : une page animée envoie 60 images/s, arrondies elles passaient au ralenti
+                fh.write(f"{concat(f)}duration {nxt - t:.4f}\n")
+            fh.write(concat(sel[-1][0]))
         vdur = b["t"] - a["t"]
         wav = ROOT / "voix" / f"{sid}.wav"
         muet = not wav.exists()
@@ -103,7 +111,7 @@ def main():
            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS),
            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(out))
         parts.append(out); clock += dur(out)
-    (OUT / "liste.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+    (OUT / "liste.txt").write_text("".join(concat(p) for p in parts))
     with (OUT / "tuto.srt").open("w") as fh:
         for i, (s, e, p) in enumerate(subs, 1):
             fh.write(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{p}\n\n")
