@@ -7,7 +7,7 @@ reperes.png (boîtes numérotées T1…/S1… sur l'affiche, à REGARDER avant d
 """
 import json, subprocess, sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 ICI = Path(__file__).resolve().parent
 
@@ -32,7 +32,7 @@ def main(affiche, projet):
     projet = Path(projet)
     out = projet / "analyse"
     out.mkdir(parents=True, exist_ok=True)
-    src = Image.open(affiche)
+    src = ImageOps.exif_transpose(Image.open(affiche))  # photo de téléphone : sinon l'affiche est analysée couchée
     src.convert("RGB").save(projet / "affiche.png")
     subprocess.run(["swift", str(ICI / "vision.swift"), str(projet / "affiche.png"), str(out)], check=True)
     v = json.loads((out / "vision.json").read_text())

@@ -4,7 +4,7 @@
 Usage : python3 scene.py <projet> [--format 1080x1080|1080x1350|1080x1920|1920x1080] [--duree 8]
 La chorégraphie produite est un POINT DE DÉPART : on la réécrit ensuite selon la fiche de mouvement.
 """
-import argparse, json
+import argparse, html as balises, json
 from pathlib import Path
 
 GSAP = "https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"
@@ -46,7 +46,7 @@ def main():
             lignes.append(f'<div class="calque" id="{c["id"]}" data-role="{role}"{sur} style="{pos}" data-attendu="{attendu(c)}">{enfants}</div>')
         else:
             lignes.append(f'<img class="calque" id="{c["id"]}" data-role="{role}"{sur} src="{c["fichier"]}" style="{pos}" data-attendu="{attendu(c)}"'
-                          + (f' alt="{c["texte"]}"' if c["type"] == "texte" else "") + ">")
+                          + (f' alt="{balises.escape(c["texte"])}"' if c["type"] == "texte" else "") + ">")
     part_objets = {c["id"]: round(c["w"] * c["h"] / (w * h), 3) for c in sc["calques"] if c["type"] == "objet"}
 
     html = f"""<!doctype html>
