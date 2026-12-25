@@ -167,6 +167,8 @@ def main():
     o = ap.parse_args()
     if not o.sortie and not o.instants:
         sys.exit("indiquer -o video.mp4 ou --instants")
+    if o.son and not Path(o.son).is_file():  # le dire avant le rendu, pas 17 min après
+        sys.exit(f"❌ musique introuvable : {o.son}")
     with sync_playwright() as p:
         nav, page, info, erreurs = ouvrir(p, o.html)
         W, H, D = info["w"], info["h"], float(info["duree"])
@@ -204,14 +206,18 @@ def main():
         if not all(r[0] for r in resultats):
             sys.exit("❌ ffmpeg a échoué sur un segment")
         liste = parts / "liste.txt"
-        liste.write_text("".join(f"file '{t[5]}'\n" for t in taches))
+        # Une apostrophe du chemin (« L'affiche ») refermerait celle de la liste ffmpeg.
+        liste.write_text("".join("file '" + t[5].replace("'", "'\\''") + "'\n" for t in taches))
+        final = parts / f"final{Path(o.sortie).suffix}"  # déplacé une fois complet : jamais de vidéo tronquée à sa place
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(liste)]
         if o.son:
-            cmd += ["-i", o.son, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+            # apad + -t : une musique plus courte finit en silence, elle ne coupe pas la fin (l'affiche).
+            cmd += ["-i", o.son, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-t", f"{n / o.fps:.3f}"]
         cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(o.fps),
-                "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-movflags", "+faststart", o.sortie]
+                "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-movflags", "+faststart", str(final)]
         if subprocess.run(cmd).returncode != 0:
-            sys.exit("❌ ffmpeg a échoué à l'assemblage")
+            sys.exit(f"❌ ffmpeg a échoué à l'assemblage ; images rendues gardées dans {parts}")
+        final.replace(o.sortie)
         shutil.rmtree(parts)
         trace = [im for r in resultats for im in r[1]]
         erreurs += [e for r in resultats for e in r[2]]
